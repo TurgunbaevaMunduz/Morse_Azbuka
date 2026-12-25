@@ -1,0 +1,58 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Азбука Морзе с нуля</title><style>
+:root{--bg:#f2f6f5;--card:#fff;--ink:#14282a;--mut:#56706f;--acc:#0b7269;--on:#fff;--line:#cfdedb;--lamp:#dfe8e6}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1c1d;--card:#18292a;--ink:#e8f4f2;--mut:#9db8b5;--acc:#5fd3c4;--on:#06201d;--line:#2c4546;--lamp:#233738}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:560px;margin:auto;padding:14px}h1{font-size:28px;margin:8px 0}h2{font-size:21px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 14px}button{cursor:pointer}button.main{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.list button{display:block;width:100%;text-align:left;margin:7px 0}.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}.grid b{display:block;font-size:24px}.code{font:700 20px monospace;letter-spacing:2px}
+textarea{width:100%}#lamp{position:fixed;right:12px;top:12px;width:28px;height:28px;border-radius:50%;background:var(--lamp);border:1px solid var(--line)}#lamp.on{background:#ffcc33;box-shadow:0 0 18px #ffcc33}
+#key{width:100%;height:120px;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none}.big{font-size:44px;font-weight:700;text-align:center;min-height:66px}
+</style></head><body><div id="lamp" aria-hidden="true"></div><main></main><script>
+const M={А:".-",Б:"-...",В:".--",Г:"--.",Д:"-..",Е:".",Ж:"...-",З:"--..",И:"..",Й:".---",К:"-.-",Л:".-..",М:"--",Н:"-.",О:"---",П:".--.",Р:".-.",С:"...",Т:"-",У:"..-",Ф:"..-.",Х:"....",Ц:"-.-.",Ч:"---.",Ш:"----",Щ:"--.-",Ъ:"--.--",Ы:"-.--",Ь:"-..-",Э:"..-..",Ю:"..--",Я:".-.-",
+1:".----",2:"..---",3:"...--",4:"....-",5:".....",6:"-....",7:"--...",8:"---..",9:"----.",0:"-----"};
+const LAT={A:".-",B:"-...",C:"-.-.",D:"-..",E:".",F:"..-.",G:"--.",H:"....",I:"..",J:".---",K:"-.-",L:".-..",M:"--",N:"-.",O:"---",P:".--.",Q:"--.-",R:".-.",S:"...",T:"-",U:"..-",V:"...-",W:".--",X:"-..-",Y:"-.--",Z:"--.."};
+const L=[["ЕТИМ",["МИМ","ТЕМЕ"]],["АНСО",["МАМА","СОН","НОС"]],["УДВГ",["ДОМ","ВОДА","ГОД"]],["РКПБ",["ПАРК","БРАТ"]],["ЛФЖХ",["ХЛЕБ","ФЛАГ","ЖУК"]],["ЗЦЧШ",["ЧАШКА","ЗАЦЕП"]],["ЩЪЫЬ",["ЩИТ","СЫР","КОНЬ"]],["ЙЭЮЯ",["МАЙ","ЭХО","ЮЛЯ"]],["1234567890",["112","2026"]]];
+let S={};try{S=JSON.parse(localStorage.getItem("morse"))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem("morse",JSON.stringify(S))}catch(e){}};
+const $=s=>document.querySelector(s),main=$("main"),show=c=>[...c].map(x=>x=="."?"•":"—").join(" ");
+const code=c=>M[c]||LAT[c]||"";
+const enc=t=>t.toUpperCase().replace(/Ё/g,"Е").trim().split(/\s+/).map(w=>[...w].map(code).filter(Boolean).join(" ")).filter(Boolean).join(" / ");
+const RU=Object.fromEntries(Object.entries(M).map(([k,v])=>[v,k])),EN=Object.fromEntries(Object.entries(LAT).map(([k,v])=>[v,k]));for(const k in M)if(k>="0"&&k<="9")EN[M[k]]=k;
+const dec=(t,T)=>t.replace(/[•·*]/g,".").replace(/[—–−_]/g,"-").trim().split(/\s*[\/|]\s*|\s{3,}/).map(w=>w.split(/\s+/).map(c=>c?T[c]||"?":"").join("")).join(" ");
+let ac,nodes=[],timers=[],unit=90;
+function audio(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state=="suspended")ac.resume();return ac}
+function tone(){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=600;o.connect(g).connect(ac.destination);g.gain.value=0;o.start();return{o,g}}
+function stop(){nodes.forEach(n=>{try{n.o.stop()}catch(e){}});nodes=[];timers.forEach(clearTimeout);timers=[];$("#lamp").className=""}
+// строка из . - пробела (между буквами) и / (между словами)
+function play(s){stop();try{audio()}catch(e){}const n=ac&&tone();if(n)nodes.push(n);let t=80;
+const beep=d=>{if(n){const a=ac.currentTime+t/1000,b=a+d/1000;n.g.gain.setValueAtTime(0,a);n.g.gain.linearRampToValueAtTime(.25,a+.005);n.g.gain.setValueAtTime(.25,b);n.g.gain.linearRampToValueAtTime(0,b+.005)}timers.push(setTimeout(()=>$("#lamp").className="on",t),setTimeout(()=>$("#lamp").className="",t+d));t+=d+unit};
+for(const c of s.replace(/ \/ /g,"/")){if(c==".")beep(unit);else if(c=="-")beep(3*unit);else if(c==" ")t+=4*unit;else if(c=="/")t+=8*unit}}
+const speed=()=>`<label>Скорость <select id="sp"><option value="150">медленно</option><option value="90">средне</option><option value="60">быстро</option></select></label>`;
+const bindSpeed=()=>{const s=$("#sp");s.value=unit;s.onchange=()=>unit=+s.value};
+const cards=cs=>`<div class="grid">${[...cs].map(c=>`<button data-c="${c}"><b>${c}</b><span class="code">${show(code(c))}</span></button>`).join("")}</div>`;
+const bindCards=()=>main.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>play(code(b.dataset.c)));
+const page=(h)=>{stop();main.innerHTML=`<button id="home">← Назад</button>${h}`;$("#home").onclick=home;scrollTo(0,0)};
+function home(){stop();const items=[["alpha","Алфавит и цифры"],["trans","Переводчик"],["key","Тренировка на ключе"],["sos","Сигнал SOS"]];
+main.innerHTML=`<h1>📡 Азбука Морзе с нуля</h1><p>Включите звук. Точка — короткий сигнал <b>•</b>, тире — в три раза длиннее <b>—</b>.</p><p>Учите на слух, как мелодию: «ти» и «таа». По одному уроку в день.</p><h2>Уроки</h2><div class="list">${L.map((l,i)=>`<button data-l="${i}">${S[i]?"✅":"▫️"} Урок ${i+1}: ${i==8?"цифры":[...l[0]].join(" ")}</button>`).join("")}</div><h2>Ещё</h2><div class="list">${items.map(x=>`<button data-v="${x[0]}">${x[1]}</button>`).join("")}</div>`;
+main.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>lesson(+b.dataset.l));main.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>V[b.dataset.v]())}
+function lesson(i){const [cs,ws]=L[i];page(`<h2>Урок ${i+1}</h2><p>Нажмите на карточку и слушайте. Повторите вслух несколько раз.</p>${speed()}${cards(cs)}<h2>Слова</h2><div class="row">${ws.map(w=>`<button data-w="${w}">▶ ${w}</button>`).join("")}</div><div class="row"><button class="main" id="a">Тест на слух</button><button id="b">Тест по знакам</button></div><p class="mut">В тесте будут буквы этого и прошлых уроков. Урок засчитан за 8 из 10.</p>`);bindSpeed();bindCards();main.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>play(enc(b.dataset.w)));$("#a").onclick=()=>quiz(i,true);$("#b").onclick=()=>quiz(i,false)}
+function quiz(i,ear){const pool=i==8?[...L[8][0]]:[...L.slice(0,i+1).map(l=>l[0]).join("")];let n=0,score=0,last;
+const next=()=>{if(n==10){if(score>=8){S[i]=1;save()}page(`<h2>Результат: ${score} из 10</h2><p>${score>=8?"Отлично! Урок пройден 🎉":"Послушайте буквы ещё раз и повторите тест."}</p><button class="main" id="r">Ещё раз</button>`);$("#r").onclick=()=>quiz(i,ear);return}
+let c;do c=Math.random()<.6?L[i][0][Math.random()*L[i][0].length|0]:pool[Math.random()*pool.length|0];while(c==last);last=c;n++;
+const o=[c];while(o.length<4){const x=pool[Math.random()*pool.length|0];if(!o.includes(x))o.push(x)}o.sort(()=>Math.random()-.5);
+page(`<p>Вопрос ${n} из 10 · верно: ${score}</p>${ear?'<p>Что прозвучало?</p><button id="again">🔊 Повторить</button>':`<div class="big code">${show(code(c))}</div>`}<div class="row">${o.map(x=>`<button data-o="${x}" style="flex:1;font-size:26px">${x}</button>`).join("")}</div><p id="f" aria-live="polite"></p><button id="nx" class="main" hidden>Дальше</button>`);
+if(ear){$("#again").onclick=()=>play(code(c));play(code(c))}
+main.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{const ok=b.dataset.o==c;if(ok)score++;main.querySelectorAll("[data-o]").forEach(q=>q.disabled=true);$("#f").textContent=(ok?"✅ Верно! ":"❌ Правильно: ")+c+"  "+show(code(c));$("#nx").hidden=false});$("#nx").onclick=next};next()}
+const V={
+alpha(){page(`<h2>Русский алфавит</h2>${speed()}${cards("АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ")}<p>Ё передают как Е.</p><h2>Цифры</h2>${cards("1234567890")}<h2>Латиница</h2>${cards(Object.keys(LAT).join(""))}`);bindSpeed();bindCards()},
+trans(){page(`<h2>Текст → Морзе</h2><textarea id="t" rows="2" aria-label="Текст">ПРИВЕТ</textarea><p id="o" class="code"></p><div class="row"><button class="main" id="p">▶ Слушать</button><button id="s">■ Стоп</button>${speed()}</div><h2>Морзе → текст</h2><textarea id="m" rows="2" aria-label="Код Морзе" placeholder=".... . / .. .-.."></textarea><p>Буквы разделяйте пробелом, слова знаком /</p><p>По-русски: <b id="ru"></b><br>Латиницей: <b id="en"></b></p>`);bindSpeed();
+const up=()=>$("#o").textContent=enc($("#t").value).split(" ").map(c=>c=="/"?"/":show(c).replace(/ /g,"")).join("  ");$("#t").oninput=up;up();$("#p").onclick=()=>play(enc($("#t").value));$("#s").onclick=stop;$("#m").oninput=()=>{const v=$("#m").value;$("#ru").textContent=v.trim()?dec(v,RU):"";$("#en").textContent=v.trim()?dec(v,EN):""}},
+key(){page(`<h2>Тренировка на ключе</h2><p>Коротко нажмите — точка, подержите — тире. Пауза после буквы, и сайт её прочитает. Можно нажимать пробел.</p><p>Задание: передайте букву <b id="goal" style="font-size:30px"></b></p><div class="big code" id="cur"></div><button id="key" class="main">НАЖИМАТЬ</button><p id="f" aria-live="polite"></p><p>Ваш текст: <b id="txt"></b></p><button id="c">Очистить</button>`);
+let seq="",down=0,wait,n,goal;const set=()=>{goal="АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"[Math.random()*32|0];$("#goal").textContent=goal};set();
+const on=()=>{if(down)return;clearTimeout(wait);down=performance.now();try{audio();n=tone();n.g.gain.value=.25;nodes.push(n)}catch(e){}$("#lamp").className="on"};
+const off=()=>{if(!down||!$("#cur"))return;seq+=performance.now()-down<220?".":"-";down=0;if(n){n.o.stop();n=null}$("#lamp").className="";$("#cur").textContent=show(seq);
+wait=setTimeout(()=>{if(!$("#cur"))return;const c=RU[seq];$("#txt").textContent+=c||"?";if(c==goal){$("#f").textContent="✅ Верно!";set()}else $("#f").textContent=`❌ Получилось «${c||"?"}». Нужно ${show(M[goal])}`;seq="";$("#cur").textContent=""},800);timers.push(wait)};
+const k=$("#key");k.onpointerdown=e=>{k.setPointerCapture(e.pointerId);on()};k.onpointerup=k.onpointercancel=off;k.onkeydown=e=>{if(e.code=="Space"||e.code=="Enter"){e.preventDefault();if(!e.repeat)on()}};k.onkeyup=e=>{if(e.code=="Space"||e.code=="Enter"){e.preventDefault();off()}};k.oncontextmenu=e=>e.preventDefault();$("#c").onclick=()=>$("#txt").textContent=""},
+sos(){page(`<h2>SOS — сигнал бедствия</h2><div class="big code">• • • — — — • • •</div><p>Три точки, три тире, три точки, без пауз между буквами. Подают звуком или светом. Используйте только при настоящей опасности.</p><div class="row"><button class="main" id="p">▶ Слушать</button></div>`);$("#p").onclick=()=>play("...---...")}};
+home();
+</script></body></html>
